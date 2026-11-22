@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/estilos.css?v=28">
+<link rel="stylesheet" href="css/estilos.css?v=29">
 </head>
 <body class="cargando">
 
@@ -53,6 +53,18 @@
 
       <!-- Usuarios -->
       <section id="pan-usuarios" role="tabpanel" aria-labelledby="tab-usuarios" class="seccion">
+        <!-- (36) Redes: totales de cada red y "Nueva red" -->
+        <section class="card redes-card" id="redes-card" aria-labelledby="redes-titulo" hidden>
+          <div class="redes-cab">
+            <div>
+              <h3 id="redes-titulo">Redes</h3>
+              <div class="mut">Cada red es independiente: sus personas nunca se mezclan en grupos de otra red.</div>
+            </div>
+            <button type="button" class="btn btn-chico" id="btn-nueva-red">Nueva red</button>
+          </div>
+          <div class="redes-lista" id="redes-lista"></div>
+        </section>
+
         <!-- Resumen de la plataforma -->
         <div class="stats-admin">
           <div class="card st"><span class="st-num" id="st-usuarios">…</span><span class="st-txt">Usuarios registrados</span></div>
@@ -64,7 +76,9 @@
         <div class="usuarios-layout">
           <div class="card usuarios-card">
             <div class="usuarios-barra">
-              <input class="in buscador" id="buscar-usuarios" type="search" placeholder="Buscar por código, nombre, usuario, correo o WhatsApp…" aria-label="Buscar usuarios">
+              <input class="in buscador" id="buscar-usuarios" type="search" placeholder="Buscar por socio (A026), código, nombre, usuario, correo o WhatsApp…" aria-label="Buscar usuarios">
+              <label class="usuarios-filtro filtro-red" hidden><span class="mut">Red</span>
+                <select class="in sel sel-red" id="filtro-red-usuarios"><option value="">Todas</option></select></label>
               <label class="usuarios-filtro"><span class="mut">Nivel</span>
                 <select class="in sel" id="filtro-nivel-usuarios"><option value="">Todos</option></select></label>
               <label class="usuarios-filtro"><span class="mut">Ordenar</span>
@@ -73,14 +87,14 @@
                   <option value="recibidas">Tareas recibidas</option>
                   <option value="hechas">Tareas hechas</option>
                   <option value="nivel">Nivel</option>
-                  <option value="numero">Número (001…)</option>
+                  <option value="numero">Socio (A001…)</option>
                 </select></label>
             </div>
             <div class="tabla-wrap">
               <table class="tabla tabla-usuarios">
                 <thead>
                   <tr>
-                    <th scope="col">Código</th>
+                    <th scope="col">Socio · Código</th>
                     <th scope="col">Usuario</th>
                     <th scope="col">Nombre</th>
                     <th scope="col">Nivel actual</th>
@@ -112,7 +126,10 @@
       <!-- Árbol -->
       <section id="pan-arbol" role="tabpanel" aria-labelledby="tab-arbol" class="seccion" hidden>
         <div class="card barra-admin">
-          <input class="in buscador" id="buscar-arbol" type="search" placeholder="Buscar en el árbol por número, usuario o nombre…" aria-label="Buscar en el árbol">
+          <input class="in buscador" id="buscar-arbol" type="search" placeholder="Buscar en el árbol por socio, usuario o nombre…" aria-label="Buscar en el árbol">
+          <label class="lb lb-linea filtro-red" for="filtro-red-arbol" hidden>Red
+            <select class="in sel sel-red" id="filtro-red-arbol"><option value="">Todas</option></select>
+          </label>
           <div class="arbol-acciones">
             <button type="button" class="bo btn-chico" id="btn-arbol-abrir">Abrir ramas</button>
             <button type="button" class="bo btn-chico" id="btn-arbol-cerrar">Cerrar todo</button>
@@ -135,6 +152,9 @@
       <!-- Grupos -->
       <section id="pan-grupos" role="tabpanel" aria-labelledby="tab-grupos" class="seccion" hidden>
         <div class="card barra-admin">
+          <label class="lb lb-linea filtro-red" for="filtro-red-grupos" hidden>Red
+            <select class="in sel sel-red" id="filtro-red-grupos"><option value="">Todas</option></select>
+          </label>
           <label class="lb lb-linea" for="filtro-nivel">Nivel
             <select class="in sel" id="filtro-nivel"></select>
           </label>
@@ -332,8 +352,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
-<script src="js/config.js?v=28"></script>
-<script src="js/comun.js?v=28"></script>
-<script src="js/admin.js?v=28"></script>
+<script src="js/config.js?v=29"></script>
+<script src="js/comun.js?v=29"></script>
+<script src="js/admin.js?v=29"></script>
 </body>
 </html>

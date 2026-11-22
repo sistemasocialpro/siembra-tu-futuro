@@ -902,7 +902,25 @@ a.soporte-card:hover, a.soporte-card:focus-visible { border-color: var(--verde);
   .tabla-usuarios tr.fila-usuario td.num::before { content: attr(data-et); display: block; font-size: 10.5px; font-weight: 600; color: var(--mut); }
   .tabla-usuarios tr:not(.fila-usuario) td { display: block; }
 }
+/* (36) Redes A, B, C... (Administración → Usuarios) */
+.redes-card { margin: 0 0 16px; padding: 16px 18px; }
+.redes-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.redes-cab h3 { margin: 0 0 2px; }
+.redes-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.red-item { border: 1px solid var(--linea); border-top: 4px solid var(--verde); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.red-item.red-espera { border-top-color: var(--amarillo); }
+.red-cab { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.red-letra { flex: none; width: 38px; height: 38px; border-radius: 10px; background: var(--verde-noche); color: #fff; font-weight: 800; font-size: 18px; display: grid; place-items: center; }
+.red-fundador { font-size: 12px; overflow-wrap: anywhere; }
+.red-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.red-num { background: var(--input); border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; }
+.red-num b { font-size: 17px; color: var(--verde-noche); }
+.red-num span { font-size: 10.5px; font-weight: 600; }
+.red-botones { display: flex; gap: 8px; flex-wrap: wrap; }
+.red-botones:empty { display: none; }
+.opciones-red { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 @media (max-width: 860px) {
+  .redes-lista { grid-template-columns: minmax(0, 1fr); }
   .stats-admin { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .st-num { font-size: 24px; }
   .usuarios-filtro { flex: 1 1 140px; }

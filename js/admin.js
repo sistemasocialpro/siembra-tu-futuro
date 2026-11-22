@@ -25,6 +25,10 @@
   let correoPorId = {};
   let niveles = [];
   let ocupado = false;
+  // (36) Redes A, B, C... Si falta el SQL 36, hayRedes = false y todo funciona como antes.
+  let redes = [];
+  let redPorId = {};
+  let hayRedes = false;
 
   // ---------- Avisos ----------
   let tAviso;
@@ -75,7 +79,7 @@
 
   // ---------- Datos comunes ----------
   async function cargarPerfiles() {
-    const COLS = 'id, nombre_usuario, nombre_completo, whatsapp, codigo_invitacion, invitado_por, es_fundador, creado_en';
+    const COLS = 'id, nombre_usuario, nombre_completo, whatsapp, codigo_invitacion, invitado_por, es_fundador, creado_en' + (hayRedes ? ', red_id' : '');
     let { data, error } = await sb.from('perfiles').select(COLS + ', numero').order('creado_en', { ascending: false });
     if (error) ({ data, error } = await sb.from('perfiles').select(COLS).order('creado_en', { ascending: false }));
     if (error) throw error;
@@ -106,10 +110,202 @@
   async function cargarNombres(ids) {
     const faltan = [...new Set(ids.filter((id) => id && !perfilPorId[id]))];
     for (let i = 0; i < faltan.length; i += 200) {
-      const { data, error } = await sb.from('perfiles').select('id, nombre_usuario, nombre_completo, invitado_por').in('id', faltan.slice(i, i + 200));
+      const { data, error } = await sb.from('perfiles').select('id, nombre_usuario, nombre_completo, invitado_por' + (hayRedes ? ', red_id' : '')).in('id', faltan.slice(i, i + 200));
       if (error) throw error;
       (data || []).forEach((p) => { perfilPorId[p.id] = Object.assign(perfilPorId[p.id] || {}, p); });
     }
+  }
+
+  // =====================================================================
+  // (36) REDES: tarjeta con totales, filtros por red y "Nueva red"
+  // =====================================================================
+  function letraRed(n) {
+    let s = '';
+    for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s;
+    return s;
+  }
+  function socioDeRed(letra, n) { return letra + (n < 1000 ? String(n).padStart(3, '0') : String(n)); }
+  function nombreRed(id) { const r = redPorId[id]; return r ? 'Red ' + r.letra : 'Sin red'; }
+  const valorRed = (idSel) => ($(idSel).value ? Number($(idSel).value) : null);
+
+  async function cargarRedes() {
+    const { data, error } = await sb.rpc('admin_redes');
+    hayRedes = !error;
+    redes = error ? [] : (data || []);
+    redPorId = {};
+    redes.forEach((r) => { redPorId[r.id] = r; });
+    document.querySelectorAll('.filtro-red').forEach((l) => { l.hidden = !hayRedes; });
+    document.querySelectorAll('.sel-red').forEach((sel) => {
+      const antes = sel.value;
+      vaciar(sel);
+      sel.appendChild(el('option', { value: '', text: 'Todas' }));
+      redes.forEach((r) => sel.appendChild(el('option', { value: String(r.id), text: 'Red ' + r.letra })));
+      if (redPorId[antes]) sel.value = antes;
+    });
+    pintarRedes();
+  }
+
+  function pintarRedes() {
+    const card = $('redes-card');
+    card.hidden = !hayRedes;
+    const lista = $('redes-lista');
+    vaciar(lista);
+    const num = (etiqueta, v) => el('div', { class: 'red-num' }, el('b', { text: formatoNumero(v || 0) }), el('span', { class: 'mut', text: etiqueta }));
+    redes.forEach((r) => {
+      const espera = !r.fundador_id && r.clave_fundador;
+      lista.appendChild(el('div', { class: 'red-item' + (espera ? ' red-espera' : '') },
+        el('div', { class: 'red-cab' },
+          el('span', { class: 'red-letra', 'aria-hidden': 'true', text: r.letra }),
+          el('div', null,
+            el('b', { text: 'Red ' + r.letra }),
+            el('div', { class: 'mut red-fundador', text: r.fundador_id ? 'Fundador: ' + (r.fundador_socio || '') + ' · ' + r.fundador : (espera ? 'Esperando a su fundador' : 'Sin fundador') }))),
+        el('div', { class: 'red-nums' },
+          num('Personas', r.usuarios),
+          num('Grupos activos', r.grupos_activos),
+          num('Grupos completados', r.grupos_completados),
+          num('En espera', (r.en_lista_espera || 0) + (r.en_reserva || 0)),
+          num('Tableros', r.tableros),
+          num('Tareas', r.tareas)),
+        el('div', { class: 'red-botones' },
+          espera ? el('button', { type: 'button', class: 'btn btn-chico', onclick: () => mostrarLinkAlta(r.letra, r.clave_fundador), text: 'Link de alta' }) : null,
+          !r.fundador_id && !r.usuarios ? el('button', { type: 'button', class: 'bo btn-chico', onclick: () => asignarFundadorRed(r), text: 'Elegir fundador' }) : null,
+          r.usuarios ? el('button', { type: 'button', class: 'bo btn-chico', onclick: () => verUsuariosDeRed(r), text: 'Ver usuarios' }) : null)));
+    });
+  }
+
+  function verUsuariosDeRed(r) {
+    $('filtro-red-usuarios').value = String(r.id);
+    uPagina = 0;
+    cargarLista();
+    $('tabla-usuarios').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
+  function mostrarLinkAlta(letra, clave) {
+    mostrarParaEnviar({
+      titulo: 'Link de alta del fundador · Red ' + letra,
+      intro: 'Quien se registre con este link será el socio ' + socioDeRed(letra, 1) + ' y el fundador de la red ' + letra + '. Sirve una sola vez.',
+      valor: URL_SITIO + 'index.html?ref=' + encodeURIComponent(clave),
+      etiqueta: 'Link de alta',
+      nota: 'Envíalo solo a la persona que será el fundador. Mientras nadie lo use, lo puedes copiar otra vez desde la tarjeta Redes.',
+      sinWhatsapp: true
+    });
+  }
+
+  async function refrescarRedes() {
+    await cargarRedes();
+    cargarResumen();
+    cargarLista();
+    cargarPerfiles().catch(() => {});
+  }
+
+  async function elegirSocio(titulo, sub, filtro) {
+    try { await cargarPerfiles(); } catch (err) { aviso(traducirErrorDatos(err)); return null; }
+    return elegirDeLista({
+      titulo, sub,
+      items: perfiles.filter(filtro || (() => true))
+        .sort((a, b) => a.nombre_usuario.localeCompare(b.nombre_usuario))
+        .map((x) => ({ titulo: x.nombre_usuario, sub: [nombreRed(x.red_id), x.nombre_completo].filter(Boolean).join(' · '), valor: x })),
+      vacio: 'No hay socios para elegir.'
+    });
+  }
+
+  $('btn-nueva-red').addEventListener('click', async () => {
+    if (ocupado) return;
+    await cargarRedes();
+    const pendiente = redes.find((r) => !r.fundador_id && r.clave_fundador);
+    if (pendiente) return aviso('La red ' + pendiente.letra + ' todavía espera a su fundador. Usa su "Link de alta" o "Elegir fundador" antes de crear otra.');
+    const letra = letraRed(redes.reduce((m, r) => Math.max(m, r.numero), 0) + 1);
+    const socio1 = socioDeRed(letra, 1);
+    const rNueva = el('input', { type: 'radio', name: 'modo-red', id: 'modo-red-nueva', value: 'nueva', checked: true });
+    const rUsuario = el('input', { type: 'radio', name: 'modo-red', id: 'modo-red-usuario', value: 'usuario' });
+    const si = await confirmar({
+      titulo: 'Crear la red ' + letra,
+      texto: ['Se creará la ', el('b', { text: 'red ' + letra }), '. Su fundador será el socio ', el('b', { text: socio1 }), ' y quedará marcado como fundador. ¿Quién será?'],
+      extra: el('div', { class: 'opciones-red' },
+        el('label', { class: 'check', for: 'modo-red-nueva' }, rNueva,
+          el('span', null, el('b', { text: 'Una cuenta nueva' }), ': te doy un link de alta y quien se registre con él será el fundador.')),
+        el('label', { class: 'check', for: 'modo-red-usuario' }, rUsuario,
+          el('span', null, el('b', { text: 'Un usuario que ya existe' }), ': pasa a la red nueva con todo su equipo. Nadie del equipo puede estar en una casilla ni en lista de espera.'))),
+      boton: 'Continuar'
+    });
+    if (!si) return;
+
+    if (rUsuario.checked) {
+      const u = await elegirSocio('Fundador de la red ' + letra, 'Será el ' + socio1 + '. Pasa con todo su equipo; sus links de invitación no cambian.');
+      if (!u) return;
+      const ok2 = await confirmar({
+        titulo: 'Confirmar red nueva',
+        texto: ['¿Crear la red ', el('b', { text: letra }), ' con ', el('b', { text: u.nombre_usuario }), ' como fundador (' + socio1 + ')? ',
+          'Él y todo su equipo (sus referidos y los referidos de ellos) dejan la ' + nombreRed(u.red_id).toLowerCase() + ' y reciben números de socio de la red ' + letra + '. Sus links de invitación no cambian.'],
+        boton: 'Crear red ' + letra
+      });
+      if (!ok2) return;
+      const ok = await ejecutar(() => sb.rpc('admin_nueva_red', { p_user_id: u.id }),
+        (d) => 'Red ' + d.letra + ' creada. ' + u.nombre_usuario + ' es el ' + d.socio_fundador + (d.movidos > 1 ? ' (pasó con ' + (d.movidos - 1) + ' persona(s) de su equipo).' : '.'));
+      if (ok) refrescarRedes();
+      return;
+    }
+
+    let creada = null;
+    const ok = await ejecutar(() => sb.rpc('admin_nueva_red', { p_user_id: null }).then((r) => { creada = r.data; return r; }),
+      (d) => 'Red ' + d.letra + ' creada. Envía el link de alta a su fundador.');
+    if (ok && creada) {
+      await cargarRedes();
+      mostrarLinkAlta(creada.letra, creada.clave_fundador);
+    }
+  });
+
+  async function asignarFundadorRed(r) {
+    if (ocupado) return;
+    const u = await elegirSocio('Fundador de la red ' + r.letra, 'Será el ' + socioDeRed(r.letra, 1) + ' y pasará con todo su equipo. El link de alta deja de servir.',
+      (x) => x.red_id !== r.id);
+    if (!u) return;
+    const si = await confirmar({
+      titulo: 'Fundador de la red ' + r.letra,
+      texto: ['¿Poner a ', el('b', { text: u.nombre_usuario }), ' como fundador de la red ' + r.letra + '? Él y todo su equipo dejan la ' + nombreRed(u.red_id).toLowerCase() + '. Nadie del equipo puede estar en una casilla ni en lista de espera.'],
+      boton: 'Poner como fundador'
+    });
+    if (!si) return;
+    const ok = await ejecutar(() => sb.rpc('admin_asignar_fundador_red', { p_red_id: r.id, p_user_id: u.id }),
+      (d) => u.nombre_usuario + ' es el fundador de la red ' + d.red + ' (' + d.socio + ').');
+    if (ok) refrescarRedes();
+  }
+
+  // Pasar a una persona (con todo su equipo) a otra red
+  async function moverDeRed(d) {
+    if (ocupado) return;
+    await cargarRedes();
+    const otras = redes.filter((r) => r.id !== d.red_id);
+    if (!otras.length) return aviso('Solo hay una red. Crea otra con "Nueva red".');
+    const red = await elegirDeLista({
+      titulo: 'Mover a ' + d.nombre_usuario + ' de red',
+      sub: 'Ahora está en la ' + nombreRed(d.red_id).toLowerCase() + ' (' + (d.socio || '—') + '). Pasa con todo su equipo: sus referidos y los referidos de ellos.',
+      items: otras.map((r) => ({ titulo: 'Red ' + r.letra, sub: formatoNumero(r.usuarios) + ' personas' + (r.fundador ? ' · fundador ' + r.fundador : ''), valor: r })),
+      vacio: 'No hay otras redes.'
+    });
+    if (!red) return;
+    try { await cargarPerfiles(); } catch (err) { return aviso(traducirErrorDatos(err)); }
+    const pat = await elegirDeLista({
+      titulo: 'Patrocinador en la red ' + red.letra,
+      sub: 'Debe ser de la red ' + red.letra + '. Si ya tiene 2 referidos activos, quedará en su lista de espera.',
+      items: [{ titulo: 'Sin patrocinador', sub: 'Queda como raíz de la red ' + red.letra, valor: { id: null, nombre_usuario: null } }].concat(
+        perfiles.filter((x) => x.red_id === red.id)
+          .sort((a, b) => a.nombre_usuario.localeCompare(b.nombre_usuario))
+          .map((x) => ({ titulo: x.nombre_usuario, sub: x.nombre_completo || '', valor: x }))),
+      vacio: 'No hay socios en esa red.'
+    });
+    if (!pat) return;
+    const si = await confirmar({
+      titulo: 'Mover de red',
+      texto: ['¿Pasar a ', el('b', { text: d.nombre_usuario }), ' y a todo su equipo a la ', el('b', { text: 'red ' + red.letra }),
+        pat.id ? [', debajo de ', el('b', { text: pat.nombre_usuario }), '?'] : ', sin patrocinador?',
+        ' Recibirán números de socio de la red ' + red.letra + '; sus links de invitación no cambian. Nadie del equipo puede estar en una casilla ni en lista de espera: si alguien lo está, primero quítalo.'],
+      boton: 'Mover a la red ' + red.letra
+    });
+    if (!si) return;
+    const ok = await ejecutar(() => sb.rpc('admin_mover_de_red', { p_user_id: d.id, p_red_id: red.id, p_patrocinador: pat.id }),
+      (r) => d.nombre_usuario + ' pasó a la red ' + r.red + ' como ' + r.socio + (r.movidos > 1 ? ', con ' + (r.movidos - 1) + ' persona(s) de su equipo.' : '.'));
+    if (ok) { await refrescarRedes(); abrirFicha(d.id); }
   }
 
   async function actualizarBadgeEspera() {
@@ -164,13 +360,15 @@
   async function cargarLista() {
     const turno = ++uTurno;
     const tb = $('tabla-usuarios');
-    const { data, error } = await sb.rpc('admin_usuarios_lista', {
+    const args = {
       p_buscar: $('buscar-usuarios').value.trim() || null,
       p_nivel: $('filtro-nivel-usuarios').value ? Number($('filtro-nivel-usuarios').value) : null,
       p_orden: $('orden-usuarios').value,
       p_desde: uPagina * POR_PAGINA,
       p_cuantos: POR_PAGINA
-    });
+    };
+    if (hayRedes) args.p_red = valorRed('filtro-red-usuarios');
+    const { data, error } = await sb.rpc('admin_usuarios_lista', args);
     if (turno !== uTurno) return;
     vaciar(tb);
     if (error) {
@@ -186,7 +384,7 @@
       const tr = el('tr', { class: 'fila-usuario' + (u.id === fichaId ? ' sel' : ''), tabindex: '0', 'data-id': u.id,
         'aria-label': 'Ver ficha de ' + u.nombre_usuario, onclick: () => abrirFicha(u.id),
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirFicha(u.id); } } },
-        el('td', null, el('div', { class: 'u-num', text: u.numero || '—' }), el('div', { class: 'mono u-codigo', text: u.codigo || '' })),
+        el('td', null, el('div', { class: 'u-num', text: u.socio || u.numero || '—' }), el('div', { class: 'mono u-codigo', text: u.codigo || '' })),
         el('td', null, el('b', { class: 'u-usuario' }, nombreConCortes(u.nombre_usuario)), u.es_fundador ? el('span', { class: 'u-fundador', title: 'Fundador', text: '★' }) : null),
         el('td', { class: 'u-nombre', text: u.nombre_completo || '—' }),
         el('td', null, u.nivel_orden ? el('span', { class: 'u-nivel' },
@@ -207,6 +405,7 @@
   let tBuscarU;
   $('buscar-usuarios').addEventListener('input', () => { clearTimeout(tBuscarU); tBuscarU = setTimeout(() => { uPagina = 0; cargarLista(); }, 250); });
   $('filtro-nivel-usuarios').addEventListener('change', () => { uPagina = 0; cargarLista(); });
+  $('filtro-red-usuarios').addEventListener('change', () => { uPagina = 0; cargarLista(); });
   $('orden-usuarios').addEventListener('change', () => { uPagina = 0; cargarLista(); });
   $('pag-ant').addEventListener('click', () => { if (uPagina > 0) { uPagina--; cargarLista(); } });
   $('pag-sig').addEventListener('click', () => { uPagina++; cargarLista(); });
@@ -350,9 +549,10 @@
     vaciar(caja);
     caja.appendChild(el('div', { class: 'mut ficha-cargando', text: 'Cargando ficha…' }));
     caja.scrollTop = 0;
-    const [rf, rx] = await Promise.all([
+    const [rf, rx, rr] = await Promise.all([
       sb.rpc('admin_ficha_usuario', { p_user_id: id }),
-      sb.rpc('admin_ficha_extra', { p_user_id: id })
+      sb.rpc('admin_ficha_extra', { p_user_id: id }),
+      hayRedes ? sb.rpc('admin_red_de', { p_user_id: id }) : Promise.resolve({ data: null })
     ]);
     if (fichaId !== id) return;
     vaciar(caja);
@@ -361,6 +561,9 @@
       caja.appendChild(el('div', { class: 'msg error', text: 'No se pudo cargar la ficha. ' + traducirErrorDatos(rf.error) }));
       return;
     }
+    // (36) Red y número de socio (A026): solo los ve el administrador
+    const red = !rr.error && rr.data ? rr.data : null;
+    if (red) Object.assign(rf.data.datos, { red_id: red.red_id, red: red.red, socio: red.socio });
     pintarFicha(rf.data, rx.error ? { niveles: [], referidos: [] } : rx.data);
   }
 
@@ -384,8 +587,9 @@
       el('div', { class: 'ficha-avatar', 'aria-hidden': 'true', text: d.nombre_usuario.charAt(0).toUpperCase() }),
       el('div', { class: 'ficha-cab-txt' },
         el('h3', null, nombreConCortes(d.nombre_usuario)),
-        el('div', { class: 'ficha-num', text: 'N.º ' + (d.numero || '—') + ' · Código ' + (d.codigo_invitacion || '—') })),
+        el('div', { class: 'ficha-num', text: (d.socio ? 'Socio ' + d.socio : 'N.º ' + (d.numero || '—')) + ' · Código ' + (d.codigo_invitacion || '—') })),
       el('div', { class: 'ficha-pills' },
+        d.red ? el('span', { class: 'pill pill-gris', text: 'Red ' + d.red }) : null,
         d.es_fundador ? el('span', { class: 'pill pill-amarilla', text: 'Fundador' }) : null,
         el('span', { class: 'pill pill-verde', text: ESTADO_REFERIDO[d.referido_estado] || d.referido_estado }))));
 
@@ -464,6 +668,7 @@
     caja.appendChild(el('section', { class: 'ficha-sec' }, el('h4', { text: 'Más acciones' }),
       el('div', { class: 'ficha-botones' },
         el('button', { type: 'button', class: 'bo btn-chico', onclick: () => cambiarPatrocinador(d), text: 'Cambiar patrocinador' }),
+        hayRedes && d.red_id ? el('button', { type: 'button', class: 'bo btn-chico', onclick: () => moverDeRed(d), text: 'Mover de red' }) : null,
         el('button', { type: 'button', class: 'bo btn-chico', onclick: () => claveTemporal(d), text: 'Cambiar clave' }),
         el('button', { type: 'button', class: 'bo btn-chico', onclick: () => enlaceRecuperacion(d), text: 'Copiar enlace de recuperación' }),
         el('button', { type: 'button', class: 'bo btn-chico', onclick: () => cambiarFundador(p, !d.es_fundador), text: d.es_fundador ? 'Quitar fundador' : 'Marcar como fundador' }))));
@@ -492,7 +697,7 @@
   }
 
   // Ventana con un valor para copiar o mandar por WhatsApp (la clave se muestra una sola vez)
-  function mostrarParaEnviar({ titulo, intro, valor, etiqueta, nota, whatsapp, mensaje, grande }) {
+  function mostrarParaEnviar({ titulo, intro, valor, etiqueta, nota, whatsapp, mensaje, grande, sinWhatsapp }) {
     const viejo = $('dlg-enviar');
     if (viejo) viejo.remove();
     const campo = grande
@@ -508,7 +713,7 @@
           el('button', { type: 'button', class: 'btn', onclick: async () => { estado.textContent = (await copiarTexto(valor)) ? '¡Copiado!' : 'No se pudo copiar: selecciónalo y cópialo a mano.'; }, text: 'Copiar' }),
           whatsapp
             ? el('a', { class: 'bo', href: enlaceWhatsApp(whatsapp, mensaje), target: '_blank', rel: 'noopener', text: 'Enviar por WhatsApp' })
-            : el('span', { class: 'mut', text: 'Sin WhatsApp registrado' })),
+            : (sinWhatsapp ? null : el('span', { class: 'mut', text: 'Sin WhatsApp registrado' }))),
         estado,
         nota ? el('div', { class: 'modal-nota', text: nota }) : null,
         el('div', { class: 'modal-botones' }, el('button', { type: 'button', class: 'bo', onclick: () => dlg.close(), text: 'Cerrar' }))));
@@ -652,6 +857,7 @@
     $('ficha').classList.remove('abierta');
     document.body.classList.remove('ficha-abierta');
     $('buscar-arbol').value = d.nombre_usuario;
+    if (hayRedes) $('filtro-red-arbol').value = d.red_id ? String(d.red_id) : '';
     mostrarTab('arbol');
   }
 
@@ -659,8 +865,9 @@
     if (!perfiles.length) await cargarPerfiles();
     const elegido = await elegirDeLista({
       titulo: 'Nuevo patrocinador de ' + d.nombre_usuario,
-      sub: 'Su patrocinador actual es ' + (d.patrocinador || 'nadie') + '. Si el nuevo ya tiene 2 referidos activos, quedará en su lista de espera.',
-      items: perfiles.filter((x) => x.id !== d.id && x.id !== d.patrocinador_id).map((x) => ({
+      sub: 'Su patrocinador actual es ' + (d.patrocinador || 'nadie') + '. Si el nuevo ya tiene 2 referidos activos, quedará en su lista de espera.' +
+        (d.red ? ' Solo aparecen socios de la red ' + d.red + ' (para otra red usa "Mover de red").' : ''),
+      items: perfiles.filter((x) => x.id !== d.id && x.id !== d.patrocinador_id && (!d.red_id || x.red_id === d.red_id)).map((x) => ({
         titulo: (x.numero ? numeroSocio(x.numero) + ' · ' : '') + x.nombre_usuario, sub: x.nombre_completo || '', valor: x })),
       vacio: 'No hay otros socios.'
     });
@@ -686,11 +893,13 @@
       vacio: 'No hay niveles.'
     });
     if (!nivel) return;
-    const { data, error } = await sb.rpc('admin_casillas_libres', { p_nivel_id: nivel.id });
+    const argsC = { p_nivel_id: nivel.id };
+    if (hayRedes && d.red_id) argsC.p_red_id = d.red_id;
+    const { data, error } = await sb.rpc('admin_casillas_libres', argsC);
     if (error) return aviso(traducirErrorDatos(error));
     const casilla = await elegirDeLista({
       titulo: 'Casilla libre en ' + nivel.nombre,
-      sub: 'Solo se muestran casillas libres de grupos activos con alguien arriba.',
+      sub: 'Solo se muestran casillas libres de grupos activos con alguien arriba' + (d.red ? ', de la red ' + d.red + '.' : '.'),
       items: (data || []).filter((c) => c.posicion_id !== x.posicion_id).map((c) => ({
         titulo: NOMBRE_POSICION[c.posicion] + ' · grupo de ' + (c.recibidor || 'recibidor libre'),
         sub: c.debajo_de ? 'Debajo de ' + c.debajo_de : '', valor: c })),
@@ -719,7 +928,7 @@
   function etiquetaNodo(u) {
     const hijos = (hijosDe[u.id] || []).length;
     return el('span', { class: 'arbol-et' + (u.id === arbolResaltar ? ' resaltado' : '') },
-      el('span', { class: 'arbol-num', text: u.numero || '—' }),
+      el('span', { class: 'arbol-num', text: u.socio || u.numero || '—' }),
       el('button', { type: 'button', class: 'arbol-nombre', onclick: (e) => { e.preventDefault(); abrirFicha(u.id); }, text: u.nombre_usuario }),
       u.nombre_completo ? el('span', { class: 'mut arbol-completo', text: u.nombre_completo }) : null,
       u.es_fundador ? el('span', { class: 'pill pill-amarilla', text: 'Fundador' }) : null,
@@ -757,7 +966,7 @@
     if (q) {
       visibles = new Set();
       arbolDatos.forEach((u) => {
-        if ([u.numero, u.nombre_usuario, u.nombre_completo].some((v) => normalizar(v).includes(q))) {
+        if ([u.socio, u.numero, u.codigo, u.nombre_usuario, u.nombre_completo].some((v) => normalizar(v).includes(q))) {
           for (let x = u; x && !visibles.has(x.id); x = porId[x.patrocinador_id]) visibles.add(x.id);
         }
       });
@@ -773,7 +982,7 @@
     const caja = $('arbol');
     vaciar(caja);
     caja.appendChild(el('p', { class: 'mut', text: 'Cargando árbol…' }));
-    const { data, error } = await sb.rpc('admin_arbol');
+    const { data, error } = await sb.rpc('admin_arbol', hayRedes ? { p_red_id: valorRed('filtro-red-arbol') } : {});
     if (error) {
       vaciar(caja);
       caja.appendChild(el('div', { class: 'msg error', text: 'No se pudo cargar el árbol. ' + traducirErrorDatos(error) }));
@@ -790,6 +999,7 @@
     // Abre las ramas ya armadas y la primera capa de las demás
     $('arbol').querySelectorAll('details').forEach((d) => { d.open = true; });
   });
+  $('filtro-red-arbol').addEventListener('change', () => { arbolResaltar = null; cargarArbol(); });
   $('btn-arbol-cerrar').addEventListener('click', () => { $('arbol').querySelectorAll('details').forEach((d) => { d.open = false; }); });
 
   // =====================================================================
@@ -850,6 +1060,7 @@
   let gPagina = 0;
   filtro.addEventListener('change', () => { gPagina = 0; cargarGrupos(); });
   $('filtro-estado-grupos').addEventListener('change', () => { gPagina = 0; cargarGrupos(); });
+  $('filtro-red-grupos').addEventListener('change', () => { gPagina = 0; cargarGrupos(); });
   $('grupos-ant').addEventListener('click', () => { if (gPagina > 0) { gPagina--; cargarGrupos(); } });
   $('grupos-sig').addEventListener('click', () => { gPagina++; cargarGrupos(); });
 
@@ -865,8 +1076,10 @@
       const est = $('filtro-estado-grupos').value;
       const desde = gPagina * GRUPOS_POR_PAGINA;
       // (34) Solo una página de grupos y las casillas de esos grupos (índices: nivel+estado+fecha y grupo)
-      let qg = sb.from('grupos').select('id, estado, creado_en', { count: 'exact' }).eq('nivel_id', nivelId);
+      let qg = sb.from('grupos').select('id, estado, creado_en' + (hayRedes ? ', red_id' : ''), { count: 'exact' }).eq('nivel_id', nivelId);
       if (est !== 'todos') qg = qg.eq('estado', est);
+      const redSel = hayRedes ? valorRed('filtro-red-grupos') : null;
+      if (redSel) qg = qg.eq('red_id', redSel);
       const rg = await qg.order('creado_en', { ascending: false }).range(desde, desde + GRUPOS_POR_PAGINA - 1);
       if (rg.error) throw rg.error;
       const ids = rg.data.map((g) => g.id);
@@ -914,15 +1127,17 @@
       const siguiente = ['recibidor', 'constructor_1', 'constructor_2']
         .find((k) => !(porPos[k] && porPos[k].user_id)) || null;
 
-      const ctx = { grupo: g, numero, nivelId, siguiente };
+      const ctx = { grupo: g, numero, nivelId, siguiente, redId: g.red_id || null };
       const estado = g.estado === 'completado' ? 'completado' : 'activo';
+      // (36) Red del grupo en el título (un grupo vacío sin red toma la de la primera persona)
+      const txtRed = hayRedes ? ' · ' + (g.red_id ? nombreRed(g.red_id) : 'Sin red todavía') : '';
 
       // Grupo completado: sus 7 casillas quedaron libres al dividirse en 2 grupos nuevos
       if (estado === 'completado') {
         cont.appendChild(el('section', { class: 'card grupo-admin grupo-completado' },
           el('div', { class: 'grupo-cabecera-admin' },
             el('div', null,
-              el('div', { class: 'grupo-titulo', text: 'Grupo #' + numero + ' · Nivel ' + nombreNivel(nivelId) }),
+              el('div', { class: 'grupo-titulo', text: 'Grupo #' + numero + ' · Nivel ' + nombreNivel(nivelId) + txtRed }),
               el('div', { class: 'mut', text: 'Creado el ' + formatoFecha(g.creado_en) + ' · El recibidor recibió sus 4 tareas y el grupo se dividió en 2 grupos nuevos.' })
             ),
             el('div', { class: 'grupo-cabecera-der' },
@@ -935,7 +1150,7 @@
       cont.appendChild(el('section', { class: 'card grupo-admin' },
         el('div', { class: 'grupo-cabecera-admin' },
           el('div', null,
-            el('div', { class: 'grupo-titulo', text: 'Grupo #' + numero + ' · Nivel ' + nombreNivel(nivelId) }),
+            el('div', { class: 'grupo-titulo', text: 'Grupo #' + numero + ' · Nivel ' + nombreNivel(nivelId) + txtRed }),
             el('div', { class: 'mut', text: 'Creado el ' + formatoFecha(g.creado_en) + ' · ' + pos.filter((p) => p.user_id).length + '/7 casillas ocupadas' })
           ),
           el('div', { class: 'grupo-cabecera-der' },
@@ -973,25 +1188,27 @@
     return caja;
   }
 
-  // Usuarios registrados sin posición en el nivel (datos frescos)
-  async function candidatos(nivelId) {
+  // Usuarios registrados sin posición en el nivel (datos frescos). (36) Si el grupo ya es de una
+  // red, solo aparecen personas de esa red (la base rechaza mezclar redes de todos modos).
+  async function candidatos(nivelId, redId) {
     await cargarPerfiles();
     const { data, error } = await sb.from('posiciones').select('user_id').eq('nivel_id', nivelId).not('user_id', 'is', null);
     if (error) throw error;
     const ocupados = new Set(data.map((x) => x.user_id));
     return perfiles
-      .filter((p) => !ocupados.has(p.id))
+      .filter((p) => !ocupados.has(p.id) && (!redId || p.red_id === redId))
       .sort((a, b) => a.nombre_usuario.localeCompare(b.nombre_usuario))
-      .map((p) => ({ titulo: p.nombre_usuario, sub: p.nombre_completo || 'Sin nombre completo', valor: p }));
+      .map((p) => ({ titulo: p.nombre_usuario, sub: [hayRedes ? nombreRed(p.red_id) : '', p.nombre_completo || 'Sin nombre completo'].filter(Boolean).join(' · '), valor: p }));
   }
+  const textoRedGrupo = (ctx) => (ctx.redId ? ' Solo personas de la ' + nombreRed(ctx.redId).toLowerCase() + '.' : '');
 
   async function asignar(p, ctx) {
     if (ocupado) return;
     let items;
-    try { items = await candidatos(ctx.nivelId); } catch (err) { return aviso(traducirErrorDatos(err)); }
+    try { items = await candidatos(ctx.nivelId, ctx.redId); } catch (err) { return aviso(traducirErrorDatos(err)); }
     const usuario = await elegirDeLista({
       titulo: 'Asignar ' + NOMBRE_POSICION[p.posicion],
-      sub: 'Grupo #' + ctx.numero + ' · Nivel ' + nombreNivel(ctx.nivelId) + '. Solo aparecen usuarios sin posición en este nivel.',
+      sub: 'Grupo #' + ctx.numero + ' · Nivel ' + nombreNivel(ctx.nivelId) + '. Solo aparecen usuarios sin posición en este nivel.' + textoRedGrupo(ctx),
       items,
       vacio: 'No hay usuarios registrados sin posición en este nivel.'
     });
@@ -1013,11 +1230,11 @@
   async function reemplazar(p, ctx) {
     if (ocupado) return;
     let items;
-    try { items = await candidatos(ctx.nivelId); } catch (err) { return aviso(traducirErrorDatos(err)); }
+    try { items = await candidatos(ctx.nivelId, ctx.redId); } catch (err) { return aviso(traducirErrorDatos(err)); }
     const actual = p.nombre_usuario || 'la persona actual';
     const usuario = await elegirDeLista({
       titulo: 'Reemplazar a ' + actual,
-      sub: NOMBRE_POSICION[p.posicion] + ' · Grupo #' + ctx.numero + '. Solo aparecen usuarios sin posición en este nivel.',
+      sub: NOMBRE_POSICION[p.posicion] + ' · Grupo #' + ctx.numero + '. Solo aparecen usuarios sin posición en este nivel.' + textoRedGrupo(ctx),
       items,
       vacio: 'No hay usuarios registrados sin posición en este nivel.'
     });
@@ -1075,21 +1292,33 @@
     const terreno = niveles[0]; // primer nivel por orden
     if (terreno) sel.value = String(terreno.id);
 
+    // (36) Red del grupo nuevo: la del filtro, o la primera
+    const selRed = el('select', { class: 'in sel', id: 'crear-red' });
+    redes.forEach((r) => selRed.appendChild(el('option', { value: String(r.id), text: 'Red ' + r.letra })));
+    if (redes.length) selRed.value = $('filtro-red-grupos').value || String(redes[0].id);
+
     const si = await confirmar({
       titulo: 'Crear grupo fundador',
-      texto: 'Se creará un grupo nuevo con sus 7 casillas vacías. Después asigna Recibidor, Constructor 1 y Constructor 2.',
-      extra: el('label', { class: 'lb', for: 'crear-nivel' }, 'Nivel', sel),
+      texto: 'Se creará un grupo nuevo con sus 7 casillas vacías. Después asigna Recibidor, Constructor 1 y Constructor 2.' +
+        (hayRedes ? ' Solo podrás poner personas de la red elegida.' : ''),
+      extra: el('div', null,
+        hayRedes ? el('label', { class: 'lb', for: 'crear-red' }, 'Red', selRed) : null,
+        el('label', { class: 'lb', for: 'crear-nivel' }, 'Nivel', sel)),
       boton: 'Crear grupo'
     });
     if (!si) return;
     const nivelId = Number(sel.value);
+    const argsG = { p_nivel_id: nivelId };
+    if (hayRedes && selRed.value) argsG.p_red_id = Number(selRed.value);
     const ok = await ejecutar(
-      () => sb.rpc('admin_crear_grupo', { p_nivel_id: nivelId }),
-      'Grupo fundador creado en el nivel ' + nombreNivel(nivelId) + '.'
+      () => sb.rpc('admin_crear_grupo', argsG),
+      'Grupo fundador creado en el nivel ' + nombreNivel(nivelId) + (argsG.p_red_id ? ' (' + nombreRed(argsG.p_red_id) + ').' : '.')
     );
     if (ok) {
       filtro.value = String(nivelId);
+      if (argsG.p_red_id && $('filtro-red-grupos').value) $('filtro-red-grupos').value = String(argsG.p_red_id);
       cargarGrupos();
+      cargarRedes();
     }
   });
 
@@ -1125,7 +1354,7 @@
       r.data.forEach((f) => {
         const p = perfilPorId[f.user_id] || {};
         tb.appendChild(el('tr', null,
-          el('td', null, el('b', { text: p.nombre_usuario || '—' })),
+          el('td', null, el('b', { text: p.nombre_usuario || '—' }), hayRedes && p.red_id ? el('div', { class: 'mut', text: nombreRed(p.red_id) }) : null),
           el('td', { text: p.nombre_completo || '—' }),
           el('td', { text: nombreNivel(f.nivel_id) }),
           el('td', { text: nombreDe(p.invitado_por) || '—' }),
@@ -1146,7 +1375,10 @@
     let items;
     try {
       // (34) Solo las casillas libres que se pueden usar (grupo activo y con alguien arriba)
-      const { data, error } = await sb.rpc('admin_casillas_libres', { p_nivel_id: fila.nivel_id });
+      // (36) Solo casillas de su red
+      const argsC = { p_nivel_id: fila.nivel_id };
+      if (hayRedes && perfil.red_id) argsC.p_red_id = perfil.red_id;
+      const { data, error } = await sb.rpc('admin_casillas_libres', argsC);
       if (error) throw error;
       items = (data || []).map((c) => ({
         titulo: NOMBRE_POSICION[c.posicion] + ' · grupo de ' + (c.recibidor || 'recibidor libre'),
@@ -1474,6 +1706,7 @@
   });
 
   // ---------- Inicio ----------
+  await cargarRedes();
   mostrarTab('usuarios');
   actualizarBadgeEspera();
 })();
