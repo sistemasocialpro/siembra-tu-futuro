@@ -92,19 +92,6 @@ as $$
          end;
 $$;
 
--- Número de socio de una persona (A026)
-create or replace function public.socio_de(p_user_id uuid)
-returns text
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select public.socio_de_red(r.letra, pe.numero_red)
-  from public.perfiles pe join public.redes r on r.id = pe.red_id
-  where pe.id = p_user_id;
-$$;
-
 insert into public.redes (numero, letra) values (1, 'A') on conflict (letra) do nothing;
 
 -- =====================================================================
@@ -173,6 +160,19 @@ alter table public.perfiles alter column numero_red set not null;
 create unique index if not exists perfiles_red_numero_uk on public.perfiles (red_id, numero_red);
 create index if not exists perfiles_red_idx on public.perfiles (red_id);
 create index if not exists grupos_red_nivel_idx on public.grupos (red_id, nivel_id, estado);
+
+-- Número de socio de una persona (A026). Va aquí: necesita las columnas nuevas.
+create or replace function public.socio_de(p_user_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.socio_de_red(r.letra, pe.numero_red)
+  from public.perfiles pe join public.redes r on r.id = pe.red_id
+  where pe.id = p_user_id;
+$$;
 
 -- =====================================================================
 -- 3. LINK DE ALTA DEL FUNDADOR DE UNA RED NUEVA (mismo formato que un código: 8 caracteres)
