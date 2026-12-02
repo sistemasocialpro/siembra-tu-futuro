@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/estilos.css?v=29">
+<link rel="stylesheet" href="css/estilos.css?v=31">
 </head>
 <body class="cargando">
 
@@ -45,8 +45,10 @@
         <button type="button" class="tab" role="tab" id="tab-arbol" aria-controls="pan-arbol" aria-selected="false" data-tab="arbol">Árbol</button>
         <button type="button" class="tab" role="tab" id="tab-grupos" aria-controls="pan-grupos" aria-selected="false" data-tab="grupos">Grupos</button>
         <button type="button" class="tab" role="tab" id="tab-espera" aria-controls="pan-espera" aria-selected="false" data-tab="espera">Lista de espera <span class="badge" id="badge-espera" hidden></span></button>
+        <button type="button" class="tab" role="tab" id="tab-tareas" aria-controls="pan-tareas" aria-selected="false" data-tab="tareas">Tareas</button>
         <button type="button" class="tab" role="tab" id="tab-config" aria-controls="pan-config" aria-selected="false" data-tab="config">Configuración</button>
         <button type="button" class="tab" role="tab" id="tab-registro" aria-controls="pan-registro" aria-selected="false" data-tab="registro">Registro</button>
+        <button type="button" class="tab" role="tab" id="tab-movimientos" aria-controls="pan-movimientos" aria-selected="false" data-tab="movimientos">Movimientos</button>
       </div>
 
       <div id="admin-msg" class="msg" role="alert" hidden></div>
@@ -186,6 +188,7 @@
             <div class="mut">Personas que tocaron Participar y no encontraron lugar libre en el grupo de quien las invitó.</div>
           </div>
           <div class="mut" id="cuenta-espera"></div>
+          <button type="button" class="btn btn-chico" id="btn-procesar-espera" title="Ubica a quien ya tiene lugar libre debajo de su patrocinador (también se hace solo cada 5 minutos)">Ubicar automáticamente</button>
         </div>
         <div class="tabla-wrap">
           <table class="tabla">
@@ -203,6 +206,71 @@
               <tr><td colspan="6" class="mut">Cargando…</td></tr>
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <!-- (40) Tareas: todas las tareas aprobadas de la plataforma -->
+      <section id="pan-tareas" role="tabpanel" aria-labelledby="tab-tareas" class="seccion" hidden>
+        <div class="card barra-admin">
+          <div>
+            <div class="grupo-titulo">Tareas de toda la plataforma</div>
+            <div class="mut">Todas las tareas aprobadas de todas las personas, en todos los niveles (incluidas las repeticiones).</div>
+          </div>
+          <label class="lb lb-linea filtro-red" for="filtro-red-tareas" hidden>Red
+            <select class="in sel sel-red" id="filtro-red-tareas"><option value="">Todas</option></select>
+          </label>
+        </div>
+        <div class="stats-admin stats-3">
+          <div class="card st"><span class="st-num num-verde" id="tar-total">…</span><span class="st-txt">Total de tareas</span><span class="st-det mut">desde el inicio</span></div>
+          <div class="card st"><span class="st-num" id="tar-hoy">…</span><span class="st-txt">Hoy</span><span class="st-det mut">aprobadas hoy (hora de Ecuador)</span></div>
+          <div class="card st"><span class="st-num" id="tar-semana">…</span><span class="st-txt">Últimos 7 días</span><span class="st-det mut">aprobadas</span></div>
+        </div>
+        <div class="card">
+          <h3 class="h3-card">Por nivel</h3>
+          <div class="tabla-wrap">
+            <table class="tabla tabla-tareas-nivel">
+              <thead><tr><th scope="col">Nivel</th><th scope="col" class="num">Tareas</th><th scope="col"><span class="sr-only">Barra</span></th></tr></thead>
+              <tbody id="tabla-tareas-nivel"><tr><td colspan="3" class="mut">Cargando…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- (40) Movimientos: tareas recibidas por 001, 002 y 003 desde el nivel 5 y su chequeo -->
+      <section id="pan-movimientos" role="tabpanel" aria-labelledby="tab-movimientos" class="seccion" hidden>
+        <div class="card barra-admin">
+          <div>
+            <div class="grupo-titulo">Movimientos · códigos 001, 002 y 003</div>
+            <div class="mut" id="mov-sub">Tareas recibidas desde el nivel 5, incluidas las repeticiones.</div>
+          </div>
+          <label class="lb lb-linea filtro-red" for="mov-red" hidden>Red
+            <select class="in sel" id="mov-red"></select>
+          </label>
+        </div>
+        <div class="stats-admin stats-3" id="mov-codigos"></div>
+        <div class="stats-admin stats-3">
+          <div class="card st st-borde"><span class="st-num" id="mov-total">…</span><span class="st-txt">Total de los 3</span><span class="st-det mut" id="mov-total-det"></span></div>
+          <div class="card st st-borde"><span class="st-num" id="mov-cheq">…</span><span class="st-txt">Ya chequeadas</span><span class="st-det mut">hasta el último chequeo</span></div>
+          <div class="card st st-borde"><span class="st-num num-verde" id="mov-nuevas">…</span><span class="st-txt">Nuevas por verificar</span><span class="st-det mut" id="mov-nuevas-det"></span></div>
+        </div>
+        <div class="botones">
+          <button type="button" class="btn" id="btn-chequear">Marcar como chequeadas</button>
+        </div>
+        <div class="card mov-25">
+          <div>
+            <div class="mov-25-tit">25% chequeado</div>
+            <div class="mut" id="mov-25-det"></div>
+          </div>
+          <div class="mov-25-num" id="mov-25">…</div>
+        </div>
+        <div class="card">
+          <h3 class="h3-card">Historial de chequeos</h3>
+          <div class="tabla-wrap">
+            <table class="tabla">
+              <thead><tr><th scope="col">Fecha</th><th scope="col" class="num">Chequeadas</th><th scope="col" class="num">25% del chequeo</th><th scope="col" class="num">Total chequeado</th><th scope="col" class="num">25% acumulado</th><th scope="col">Por</th></tr></thead>
+              <tbody id="tabla-chequeos"><tr><td colspan="6" class="mut">Cargando…</td></tr></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -354,6 +422,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
 <script src="js/config.js?v=29"></script>
 <script src="js/comun.js?v=29"></script>
-<script src="js/admin.js?v=29"></script>
+<script src="js/admin.js?v=31"></script>
 </body>
 </html>

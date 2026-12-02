@@ -63,8 +63,9 @@
   }
 
   // ---------- Pestañas ----------
-  const TABS = ['usuarios', 'arbol', 'grupos', 'espera', 'config', 'registro'];
-  const CARGAR = { usuarios: cargarUsuarios, arbol: cargarArbol, grupos: cargarGrupos, espera: cargarEspera, config: cargarConfig, registro: () => cargarRegistro(false) };
+  const TABS = ['usuarios', 'arbol', 'grupos', 'espera', 'tareas', 'config', 'registro', 'movimientos'];
+  const CARGAR = { usuarios: cargarUsuarios, arbol: cargarArbol, grupos: cargarGrupos, espera: cargarEspera, tareas: cargarTareas,
+    config: cargarConfig, registro: () => cargarRegistro(false), movimientos: cargarMovimientos };
   // sinCargar: al abrir una ficha desde el árbol o el registro solo se cambia de pestaña
   function mostrarTab(nombre, sinCargar) {
     TABS.forEach((k) => {
@@ -1369,6 +1370,14 @@
     }
   }
 
+  // (39) Ubica a todos los que ya tienen lugar libre debajo de su patrocinador
+  $('btn-procesar-espera').addEventListener('click', async () => {
+    const ok = await ejecutar(() => sb.rpc('admin_procesar_espera'),
+      (n) => n ? (n === 1 ? 'Se ubicó a 1 persona de la lista de espera.' : 'Se ubicaron ' + n + ' personas de la lista de espera.')
+               : 'Nadie de la lista de espera tiene todavía un lugar libre debajo de su patrocinador.');
+    if (ok) { cargarEspera(); cargarRedes(); }
+  });
+
   async function asignarDesdeEspera(fila, perfil) {
     if (ocupado) return;
     const nombre = perfil.nombre_usuario || 'esta persona';
@@ -1413,6 +1422,108 @@
     );
     if (ok) cargarEspera();
   }
+
+  // =====================================================================
+  // (40) TAREAS: todas las tareas aprobadas de la plataforma
+  // =====================================================================
+  const num2 = (n) => Number(n || 0).toLocaleString('es', { maximumFractionDigits: 2 });
+  const cuarto = (n) => Math.round(Number(n || 0) * 25) / 100;   // 25%, con 2 decimales como máximo
+
+  let turnoTareas = 0;
+  async function cargarTareas() {
+    const turno = ++turnoTareas;
+    const tb = $('tabla-tareas-nivel');
+    const { data, error } = await sb.rpc('admin_tareas_resumen', { p_red_id: hayRedes ? valorRed('filtro-red-tareas') : null });
+    if (turno !== turnoTareas) return;
+    vaciar(tb);
+    if (error) {
+      ['tar-total', 'tar-hoy', 'tar-semana'].forEach((id) => { $(id).textContent = '—'; });
+      tb.appendChild(el('tr', null, el('td', { colspan: '3', class: 'msg error', text: 'No se pudieron cargar las tareas. ' + traducirErrorDatos(error) })));
+      return;
+    }
+    $('tar-total').textContent = num2(data.total);
+    $('tar-hoy').textContent = num2(data.hoy);
+    $('tar-semana').textContent = num2(data.semana);
+    const max = Math.max(1, ...data.por_nivel.map((n) => n.tareas));
+    data.por_nivel.forEach((n) => tb.appendChild(el('tr', null,
+      el('td', null, el('span', { class: 'u-nivel' },
+        el('i', { class: 'u-punto', style: 'background:' + colorNivel({ nombre: n.nombre }), 'aria-hidden': 'true' }), n.orden + '. ' + n.nombre)),
+      el('td', { class: 'num', text: num2(n.tareas) }),
+      el('td', null, el('div', { class: 'barra', role: 'img', 'aria-label': n.nombre + ': ' + n.tareas + ' tareas' },
+        el('span', { style: 'width:' + Math.round((n.tareas / max) * 100) + '%' }))))));
+  }
+  $('filtro-red-tareas').addEventListener('change', cargarTareas);
+
+  // =====================================================================
+  // (40) MOVIMIENTOS: tareas recibidas por 001, 002 y 003 desde el nivel 5 y su chequeo
+  // =====================================================================
+  let movDatos = null;
+  let turnoMov = 0;
+  async function cargarMovimientos() {
+    const turno = ++turnoMov;
+    const sel = $('mov-red');
+    if (hayRedes) {
+      const antes = sel.value;
+      vaciar(sel);
+      redes.forEach((r) => sel.appendChild(el('option', { value: String(r.id), text: 'Red ' + r.letra })));
+      if (redPorId[antes]) sel.value = antes;
+    }
+    const { data, error } = await sb.rpc('admin_movimientos', { p_red_id: sel.value ? Number(sel.value) : null });
+    if (turno !== turnoMov) return;
+    const tb = $('tabla-chequeos');
+    vaciar(tb);
+    vaciar($('mov-codigos'));
+    if (error) {
+      movDatos = null;
+      ['mov-total', 'mov-cheq', 'mov-nuevas', 'mov-25'].forEach((id) => { $(id).textContent = '—'; });
+      tb.appendChild(el('tr', null, el('td', { colspan: '6', class: 'msg error', text: 'No se pudieron cargar los movimientos. ' + traducirErrorDatos(error) })));
+      return;
+    }
+    movDatos = data;
+    if (hayRedes) sel.value = String(data.red_id);
+    $('mov-sub').textContent = 'Red ' + data.red + ' · tareas recibidas desde el nivel ' + (data.nivel_desde || '5') + ' en adelante, incluidas las repeticiones.';
+
+    data.codigos.forEach((c) => $('mov-codigos').appendChild(el('div', { class: 'card st' },
+      el('span', { class: 'mov-codigo', text: c.socio + (c.nombre_usuario ? ' · ' + c.nombre_usuario : ' · sin persona') }),
+      el('span', { class: 'st-num', text: num2(c.recibidas) }),
+      el('span', { class: 'st-txt', text: 'tareas recibidas' }))));
+
+    $('mov-total').textContent = num2(data.total);
+    $('mov-total-det').textContent = data.codigos.map((c) => num2(c.recibidas)).join(' + ');
+    $('mov-cheq').textContent = num2(data.chequeadas);
+    $('mov-nuevas').textContent = num2(data.nuevas);
+    $('mov-nuevas-det').textContent = data.nuevas ? '25% de las nuevas = ' + num2(cuarto(data.nuevas)) : 'Todo está chequeado';
+    $('mov-25').textContent = num2(cuarto(data.chequeadas));
+    $('mov-25-det').textContent = data.chequeadas ? '25% de ' + num2(data.chequeadas) + ' tareas chequeadas' : 'Todavía no chequeaste ninguna tarea.';
+
+    if (!data.historial.length) {
+      tb.appendChild(el('tr', null, el('td', { colspan: '6', class: 'mut', text: 'Sin chequeos todavía.' })));
+    }
+    data.historial.forEach((h) => tb.appendChild(el('tr', null,
+      el('td', { text: fechaHoraLarga(h.creado_en) }),
+      el('td', { class: 'num', text: num2(h.nuevas) }),
+      el('td', { class: 'num', text: num2(cuarto(h.nuevas)) }),
+      el('td', { class: 'num', text: num2(h.total) }),
+      el('td', { class: 'num', text: num2(cuarto(h.total)) }),
+      el('td', { text: h.admin || 'administrador' }))));
+  }
+  $('mov-red').addEventListener('change', cargarMovimientos);
+
+  $('btn-chequear').addEventListener('click', async () => {
+    if (ocupado || !movDatos) return;
+    if (!movDatos.nuevas) return aviso('No hay tareas nuevas por verificar.', 'ok');
+    const si = await confirmar({
+      titulo: 'Marcar como chequeadas',
+      texto: ['¿Marcar ', el('b', { text: num2(movDatos.nuevas) + ' tareas nuevas' }), ' como chequeadas (red ' + movDatos.red + ')? ',
+        'El 25% de este chequeo es ', el('b', { text: num2(cuarto(movDatos.nuevas)) }), '. El total chequeado pasará a ',
+        el('b', { text: num2(movDatos.total) }), ' (25% = ' + num2(cuarto(movDatos.total)) + ').'],
+      boton: 'Marcar como chequeadas'
+    });
+    if (!si) return;
+    const ok = await ejecutar(() => sb.rpc('admin_marcar_chequeadas', { p_red_id: movDatos.red_id, p_total_visto: movDatos.total }),
+      (d) => num2(d.nuevas) + ' tareas chequeadas. Total chequeado: ' + num2(d.total) + '.');
+    if (ok) cargarMovimientos();
+  });
 
   // =====================================================================
   // CONFIGURACIÓN

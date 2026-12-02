@@ -919,8 +919,19 @@ a.soporte-card:hover, a.soporte-card:focus-visible { border-color: var(--verde);
 .red-botones { display: flex; gap: 8px; flex-wrap: wrap; }
 .red-botones:empty { display: none; }
 .opciones-red { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+/* (40) Tareas y Movimientos (Administración) */
+.stats-admin.stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stats-admin .st.st-borde { border-top-color: var(--borde); }
+.h3-card { margin: 0 0 10px; font-size: 16px; }
+.tabla-tareas-nivel td:last-child { width: 50%; }
+.mov-codigo { font-size: 13px; font-weight: 700; color: var(--mut); }
+.mov-25 { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border: 2px solid var(--verde); margin-top: 16px; }
+.mov-25-tit { font-weight: 800; color: var(--verde); }
+.mov-25-num { font-size: 34px; font-weight: 800; color: var(--verde-noche); line-height: 1.1; }
+#pan-movimientos .botones { margin: 4px 0 0; }
 @media (max-width: 860px) {
   .redes-lista { grid-template-columns: minmax(0, 1fr); }
+  .stats-admin.stats-3 { grid-template-columns: minmax(0, 1fr); }
   .stats-admin { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .st-num { font-size: 24px; }
   .usuarios-filtro { flex: 1 1 140px; }
