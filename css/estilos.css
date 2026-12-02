@@ -289,6 +289,18 @@ body.cargando .app { visibility: hidden; }
 a.btn { display: inline-block; text-align: center; text-decoration: none; }
 .sb a.link-admin { border: 1px dashed rgba(250, 204, 21, .5); margin-top: 6px; }
 .sb a.link-admin.on { border-style: solid; }
+/* Secciones de Administración en columna debajo del enlace (admin.html) */
+.sb-sub { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0 12px; padding-left: 10px; border-left: 2px solid rgba(250, 204, 21, .35); }
+.sb-tab {
+  display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
+  background: transparent; border: 0; color: #fff; font: inherit; font-size: 14px;
+  padding: 9px 12px; border-radius: 10px; cursor: pointer;
+}
+.sb-tab:hover { background: rgba(255, 255, 255, .08); }
+.sb-tab[aria-selected="true"] { background: var(--verde-menu); color: var(--amarillo); font-weight: 600; }
+.sb-tab:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 1px; }
+.sb-tab .badge { margin-left: auto; }
+.hd-sec { font-weight: 600; color: var(--mut); font-size: .8em; }
 .ban-sub { font-size: 14px; }
 .aviso-vacio { display: flex; flex-direction: column; gap: 6px; }
 .aviso-vacio p { margin: 0; }

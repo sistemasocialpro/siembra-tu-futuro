@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/estilos.css?v=31">
+<link rel="stylesheet" href="css/estilos.css?v=32">
 </head>
 <body class="cargando">
 
@@ -27,6 +27,17 @@
     <a href="perfil.html" class="solo-participante">Perfil</a>
     <a href="soporte.html" class="solo-participante">Soporte</a>
     <a href="admin.html" class="link-admin on" aria-current="page">Administración</a>
+    <!-- Secciones de Administración, en columna debajo del enlace -->
+    <div class="sb-sub" role="tablist" aria-label="Secciones de administración" aria-orientation="vertical">
+      <button type="button" class="sb-tab" role="tab" id="tab-grupos" aria-controls="pan-grupos" aria-selected="false" data-tab="grupos">Grupos</button>
+      <button type="button" class="sb-tab" role="tab" id="tab-usuarios" aria-controls="pan-usuarios" aria-selected="false" data-tab="usuarios">Usuarios</button>
+      <button type="button" class="sb-tab" role="tab" id="tab-arbol" aria-controls="pan-arbol" aria-selected="false" data-tab="arbol">Árbol</button>
+      <button type="button" class="sb-tab" role="tab" id="tab-espera" aria-controls="pan-espera" aria-selected="false" data-tab="espera">Lista de espera <span class="badge" id="badge-espera" hidden></span></button>
+      <button type="button" class="sb-tab" role="tab" id="tab-registro" aria-controls="pan-registro" aria-selected="false" data-tab="registro">Registro</button>
+      <button type="button" class="sb-tab" role="tab" id="tab-config" aria-controls="pan-config" aria-selected="false" data-tab="config">Configuración</button>
+      <button type="button" class="sb-tab" role="tab" id="tab-tareas" aria-controls="pan-tareas" aria-selected="false" data-tab="tareas">Tareas</button>
+      <button type="button" class="sb-tab" role="tab" id="tab-movimientos" aria-controls="pan-movimientos" aria-selected="false" data-tab="movimientos">Movimientos</button>
+    </div>
     <a href="#" class="salir" data-salir>Cerrar sesión</a>
   </nav>
 
@@ -35,22 +46,11 @@
       <button type="button" class="btn-menu" id="btn-menu" aria-label="Abrir menú" aria-controls="menu" aria-expanded="false">
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
       </button>
-      <h2 class="hd">Administración</h2>
+      <h2 class="hd">Administración <span class="hd-sec" id="hd-sec"></span></h2>
       <div class="avatar" aria-hidden="true">A</div>
     </header>
 
     <main class="mn">
-      <div class="tabs tabs-admin" role="tablist" aria-label="Administración">
-        <button type="button" class="tab" role="tab" id="tab-usuarios" aria-controls="pan-usuarios" aria-selected="true" data-tab="usuarios">Usuarios</button>
-        <button type="button" class="tab" role="tab" id="tab-arbol" aria-controls="pan-arbol" aria-selected="false" data-tab="arbol">Árbol</button>
-        <button type="button" class="tab" role="tab" id="tab-grupos" aria-controls="pan-grupos" aria-selected="false" data-tab="grupos">Grupos</button>
-        <button type="button" class="tab" role="tab" id="tab-espera" aria-controls="pan-espera" aria-selected="false" data-tab="espera">Lista de espera <span class="badge" id="badge-espera" hidden></span></button>
-        <button type="button" class="tab" role="tab" id="tab-tareas" aria-controls="pan-tareas" aria-selected="false" data-tab="tareas">Tareas</button>
-        <button type="button" class="tab" role="tab" id="tab-config" aria-controls="pan-config" aria-selected="false" data-tab="config">Configuración</button>
-        <button type="button" class="tab" role="tab" id="tab-registro" aria-controls="pan-registro" aria-selected="false" data-tab="registro">Registro</button>
-        <button type="button" class="tab" role="tab" id="tab-movimientos" aria-controls="pan-movimientos" aria-selected="false" data-tab="movimientos">Movimientos</button>
-      </div>
-
       <div id="admin-msg" class="msg" role="alert" hidden></div>
 
       <!-- Usuarios -->
@@ -422,6 +422,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
 <script src="js/config.js?v=29"></script>
 <script src="js/comun.js?v=29"></script>
-<script src="js/admin.js?v=31"></script>
+<script src="js/admin.js?v=32"></script>
 </body>
 </html>

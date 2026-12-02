@@ -63,7 +63,8 @@
   }
 
   // ---------- Pestañas ----------
-  const TABS = ['usuarios', 'arbol', 'grupos', 'espera', 'tareas', 'config', 'registro', 'movimientos'];
+  // Secciones en el menú lateral, debajo de "Administración" (mismo orden que en admin.html)
+  const TABS = ['grupos', 'usuarios', 'arbol', 'espera', 'registro', 'config', 'tareas', 'movimientos'];
   const CARGAR = { usuarios: cargarUsuarios, arbol: cargarArbol, grupos: cargarGrupos, espera: cargarEspera, tareas: cargarTareas,
     config: cargarConfig, registro: () => cargarRegistro(false), movimientos: cargarMovimientos };
   // sinCargar: al abrir una ficha desde el árbol o el registro solo se cambia de pestaña
@@ -72,6 +73,13 @@
       $('tab-' + k).setAttribute('aria-selected', k === nombre ? 'true' : 'false');
       $('pan-' + k).hidden = k !== nombre;
     });
+    // Nombre de la sección en la barra de arriba (sin el contador de la lista de espera)
+    const tab = $('tab-' + nombre);
+    $('hd-sec').textContent = '· ' + (tab.firstChild ? tab.firstChild.textContent.trim() : '');
+    // En celular el menú es desplegable: se cierra al elegir una sección
+    $('menu').classList.remove('abierto');
+    $('btn-menu').setAttribute('aria-expanded', 'false');
+    $('btn-menu').setAttribute('aria-label', 'Abrir menú');
     ocultarAviso();
     if (nombre === 'usuarios' && !sinCargar) cerrarFicha();
     if (!sinCargar) CARGAR[nombre]();
@@ -1818,6 +1826,6 @@
 
   // ---------- Inicio ----------
   await cargarRedes();
-  mostrarTab('usuarios');
+  mostrarTab(TABS[0]);
   actualizarBadgeEspera();
 })();
